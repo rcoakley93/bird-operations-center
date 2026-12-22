@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:j2="null" xmlns:g2="null">
+    <g2:evaluate var="jvar_bird_photo">
+        var birdPhotoVisit = current.getTableName() == 'x_bird_ops_visit' ? current : current.visit.getRefRecord();
+        birdPhotoVisit.isValidRecord() ? birdPhotoVisit.getValue('photo') : '';
+    </g2:evaluate>
+    <j2:if test="$[!empty(jvar_bird_photo)]">
+        <div style="padding: 8px 16px;">
+            <img src="sys_attachment.do?sys_id=$[jvar_bird_photo]" alt="Still from the feeder camera" style="max-width: 100%; max-height: 360px; border-radius: 6px;" />
+        </div>
+    </j2:if>
+</j:jelly>

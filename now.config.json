@@ -1,0 +1,7 @@
+{
+    "scope": "x_bird_ops",
+    "scopeId": "10d598a61891487484aede976d5f785a",
+    "name": "Bird Operations Center",
+    "tsconfigPath": "./src/server/tsconfig.json",
+    "packageSourceCodeOnInstance": true
+}
