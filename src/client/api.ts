@@ -13,7 +13,6 @@ export type Visit = {
     sex: 'male' | 'female' | 'both' | null
     origin: 'live' | 'replay' | 'sample'
     photo: string | null
-    correction_state: 'none' | 'pending' | 'sent' | 'failed'
 }
 
 export type Review = { sys_id: string; number: string; visit: Visit }
@@ -29,7 +28,10 @@ export type Intrusion = {
     visit: Visit | null
 }
 
+export type Feeder = { connected: boolean; can_connect: boolean; last_checked: string | null; problem: string }
+
 export type Overview = {
+    feeder: Feeder
     now: string
     stats: { visits_today: number; named_by_ai_today: number; species_this_week: number }
     visits: Visit[]
@@ -50,10 +52,11 @@ async function call(method: string, path: string, body?: unknown) {
     })
     const data = await response.json().catch(() => ({}))
     if (response.ok) return data.result
-    if (response.status === 401 || response.status === 403) {
+    const ours = data.result?.error?.message
+    if (!ours && (response.status === 401 || response.status === 403)) {
         throw new Error('You need the x_bird_ops.operator role to use this screen.')
     }
-    const message = data.result?.error?.message || data.error?.message
+    const message = ours || data.error?.message
     throw new Error(message || `ServiceNow answered with an error (${response.status}).`)
 }
 

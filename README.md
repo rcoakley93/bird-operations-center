@@ -5,7 +5,7 @@ A ServiceNow demo app that runs a backyard bird feeder like an operations team w
 ![The operations screen during a squirrel incident](docs/screenshot.png)
 
 - **Every visit is a record**, with the species, the AI's confidence, the time and the still photo.
-- **Birds the AI can't name go to a review queue.** The answer goes back to the bird server, so the feeder's own app is corrected too.
+- **Birds the AI can't name go to a review queue.** A person settles it on the operations screen or the review form. The answer stays in ServiceNow.
 - **A squirrel opens a priority 1 security incident**, with SLAs of 2 minutes to respond and 15 minutes to evict. More squirrels while it is open count as further breaches.
 - **Replay buttons** send in a songbird, a mystery bird or a squirrel when the real feeder is quiet. Replays use recent real photos when there are any.
 - **Sample visits** make a fresh install ready to demo.
@@ -29,38 +29,20 @@ The same code installs on as many instances as you like. Run `auth --add` with a
 
 ## Connect a bird server
 
-The bird server makes all the connections, so nothing at home has to be reachable from ServiceNow. It signs in with an API key that can only use this app's feed.
+Open **Operations Center** as an admin, paste the feeder key and choose **Connect**. ServiceNow then reads the bird server once a minute, over HTTPS. Nothing has to be let into the instance, and the bird server never learns its address.
 
-1. **Make a user for it.** In **Users**, create `bird.feeder`, tick **Web service access only**, and give it the role `x_bird_ops.feed` and nothing else.
-2. **Check the plugin** *API Key and HMAC Authentication* (`com.glide.tokenbased_auth`) is active.
-3. **Inbound Authentication Profiles > New > Create API Key authentication profiles.** Name it `Bird feeder key` and set the auth parameter to the `x-sn-apikey` **header**.
-4. **REST API Key > New.** Name it `Bird feeder` and choose the user `bird.feeder`. Save, then unlock the **Token** field to copy the key.
-5. **REST API Access Policies > New.** Choose the REST API **Bird Operations Feed** and add the profile from step 3. Leave **Bird Operations Screen** without a policy, because browsers sign in to that one normally.
+The feeder key is the bird server's address and API key in one string: the base64 of `{"url": "https://...", "key": "..."}`. ServiceNow stores the key encrypted.
 
-Steps 3 to 5 are under **System Web Services > API Access Policies**. ServiceNow's own guide is [Configure API key](https://www.servicenow.com/docs/r/platform-security/authentication/configure-api-key.html).
+### What the bird server has to answer
 
-To check the key:
+Both calls carry `Authorization: Bearer <key>`.
 
-```bash
-read -rs KEY   # paste the key and press Enter; it is not shown or saved
-curl -H "x-sn-apikey: $KEY" https://YOUR-INSTANCE.service-now.com/api/x_bird_ops/feed/corrections
-```
-
-The answer should be `{"result":{"corrections":[]}}`.
-
-### Feed API
-
-All under `/api/x_bird_ops/feed`.
-
-| Call | Body or answer |
+| Call | Answer |
 | --- | --- |
-| `POST /species` | `{"species": [{"id", "common_name", "scientific_name"}]}` |
-| `POST /visits` | `{"day": "2026-12-22", "visits": [...]}`: every visit of that day. Answers `photos_needed`, a list of visit ids. |
-| `POST /photo` | `{"visit_id", "clip_id", "image_base64"}`, a JPEG |
-| `GET /corrections` | `{"corrections": [{"visit_id", "species_id"} or {"visit_id", "not_a_bird": true}]}` |
-| `POST /corrections` | `{"results": [{"visit_id", "ok", "message"}]}` |
+| `GET /api/v1/servicenow/feed?known=<version>` | `{"version", "unchanged": true}` when `known` is still current. Otherwise `{"version", "unchanged": false, "species": [...], "days": [{"day": "2026-12-22", "visits": [...]}]}`, with every visit of each day. |
+| `GET /api/v1/servicenow/photos/<photo_clip>.jpg` | The JPEG, or 404 if it is gone for good |
 
-A visit has `id`, `started_at` (ISO 8601), `duration_s`, `clip_count`, `label_state` (`ai`, `unknown` or `corrected`), `species`, `confidence`, `sex`, `alternatives` (`[{"species", "confidence"}]`) and `photo_clip`. An earlier visit missing from a day that is sent again is marked as merged.
+A species has `id`, `common_name` and `scientific_name`. A visit has `id`, `started_at` (ISO 8601), `duration_s`, `clip_count`, `label_state` (`ai`, `unknown` or `corrected`), `species`, `confidence`, `sex`, `alternatives` (`[{"species", "confidence"}]`) and `photo_clip`. An earlier visit missing from its day is marked as no longer at the feeder.
 
 ## Develop
 

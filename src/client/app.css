@@ -29,7 +29,7 @@ header dl { display: flex; flex-wrap: wrap; gap: 12px 32px; }
 header dt { color: var(--quiet); font-size: 14px; }
 header dd { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-button, select {
+button, select, input {
     font: inherit;
     min-height: 44px;
     padding: 8px 16px;
@@ -45,6 +45,20 @@ button.primary { background: var(--leaf); border-color: var(--leaf); color: #fff
 button.link { border: 0; background: none; color: var(--quiet); text-decoration: underline; font-weight: 400; }
 :focus-visible { outline: 3px solid #e0a32e; outline-offset: 2px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.connect {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 32px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card);
+}
+.connect .problem { width: 100%; margin: 0; }
 
 .portrait { display: block; width: 100%; object-fit: cover; background: #d3dfd6; }
 .drawing { display: grid; place-items: center; }

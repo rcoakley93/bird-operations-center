@@ -5,10 +5,30 @@ import { call, loadApp } from '../dev/simulate.mjs'
 const FINCH = { id: 'house_finch', common_name: 'House Finch', scientific_name: 'Haemorhous mexicanus' }
 const PURPLE = { id: 'purple_finch', common_name: 'Purple Finch', scientific_name: 'Haemorhous purpureus' }
 const SQUIRREL = { id: 'eastern_gray_squirrel', common_name: 'Eastern Gray Squirrel' }
-const PHOTO = Buffer.from('jpeg bytes').toString('base64')
+const KEY = { url: 'https://feeder.example', key: 'secret' }
 
-let app
-beforeEach(async () => (app = await loadApp()))
+let app, server
+beforeEach(async () => {
+    app = await loadApp()
+    server = { visits: [], species: [], gone: [], requests: [], key: KEY.key, version: 0 }
+    app.glide.db.answer = answer
+    call(app, 'POST ops/connect', KEY)
+})
+
+/** The bird server's side of it */
+function answer({ url, headers }) {
+    server.requests.push(url)
+    if (server.down) return { status: server.down, body: '<h1>error</h1>' }
+    if (headers.Authorization !== `Bearer ${server.key}`) return { status: 401, body: '{}' }
+    const { pathname, searchParams } = new URL(url)
+    const photo = pathname.match(/^\/api\/v1\/servicenow\/photos\/(.+)\.jpg$/)
+    if (photo) return server.gone.includes(photo[1]) ? { status: 404, body: '{}' } : { status: 200, body: photo[1] }
+    assert.equal(pathname, '/api/v1/servicenow/feed')
+    const version = String(server.version)
+    if (searchParams.get('known') === version) return { status: 200, body: JSON.stringify({ version, unchanged: true }) }
+    const days = [{ day: '2026-12-22', visits: server.visits }]
+    return { status: 200, body: JSON.stringify({ version, unchanged: false, species: server.species, days }) }
+}
 
 const minutesAgo = (m) => new Date(Date.now() - m * 60000).toISOString()
 const visit = (id, extra = {}) => ({
@@ -35,13 +55,19 @@ const unknown = (id, extra) =>
 const squirrel = (id, extra) => visit(id, { species: SQUIRREL, ...extra })
 
 const post = (route, body) => call(app, `POST ${route}`, body)
-const feed = (...visits) => post('feed/visits', { day: '2026-12-22', visits })
+const feed = (...visits) => {
+    server.visits = visits
+    server.version++
+    app.feed.pullFeed()
+}
+const photos = () => Object.values(app.glide.db.attachments).map((a) => String(a.content))
+const connection = () => rows('connection')[0]
 const overview = () => call(app, 'GET ops/overview').body
 const rows = (t) => app.glide.db.tables[`x_bird_ops_${t}`] || []
 const speciesId = (slug) => rows('species').find((s) => s.slug === slug).sys_id
 
-test('sending the same day twice keeps one record per visit', () => {
-    assert.deepEqual(feed(visit('a'), visit('b')).body, { received: 2, photos_needed: ['a', 'b'] })
+test('reading the same day twice keeps one record per visit', () => {
+    feed(visit('a'), visit('b'))
     feed(visit('a'), visit('b', { clip_count: 4 }))
     assert.equal(rows('visit').length, 2)
     assert.equal(rows('species').length, 1)
@@ -53,17 +79,71 @@ test('arrival times are stored in UTC', () => {
     assert.equal(rows('visit')[0].started_at, '2026-12-22 13:42:10')
 })
 
-test('a photo is asked for once, and again when the best clip changes', () => {
+test('a photo is fetched once, and again when the best clip changes', () => {
     feed(visit('a'))
-    assert.equal(post('feed/photo', { visit_id: 'a', clip_id: 'a', image_base64: PHOTO }).status, 200)
-    assert.deepEqual(feed(visit('a')).body.photos_needed, [])
-    assert.deepEqual(feed(visit('a', { photo_clip: 'a2' })).body.photos_needed, ['a'])
-    post('feed/photo', { visit_id: 'a', clip_id: 'a2', image_base64: PHOTO })
-    assert.equal(Object.keys(app.glide.db.attachments).length, 1, 'the old photo is removed')
-    assert.equal(post('feed/photo', { visit_id: 'zz', clip_id: 'z', image_base64: PHOTO }).status, 404)
+    feed(visit('a', { clip_count: 2 }))
+    assert.equal(server.requests.filter((u) => u.endsWith('/a.jpg')).length, 1)
+    feed(visit('a', { photo_clip: 'a2' }))
+    assert.deepEqual(photos(), ['a2'], 'the old photo is removed')
+    assert.equal(app.glide.db.attachments[rows('visit')[0].photo].on, rows('visit')[0].sys_id)
 })
 
-test('a visit the feeder no longer has is marked as merged', () => {
+test('a photo the feeder has deleted is not asked for again', () => {
+    server.gone = ['a']
+    feed(visit('a'), visit('b'))
+    assert.deepEqual(photos(), ['b'], 'the error page is not kept as a photo')
+    assert.equal(connection().last_error, '')
+    const asked = server.requests.length
+    app.feed.pullFeed()
+    assert.equal(server.requests.length, asked + 1, 'only the feed is read')
+})
+
+test('many photos are fetched over several runs', () => {
+    feed(...Array.from({ length: 60 }, (_, i) => visit(`v${i}`)))
+    assert.equal(photos().length, 25)
+    app.feed.pullFeed()
+    app.feed.pullFeed()
+    assert.equal(photos().length, 60)
+    assert.equal(connection().version, String(server.version))
+})
+
+test('a feeder that is down is reported, and picked up again when it is back', () => {
+    server.down = 502
+    feed(visit('a'))
+    assert.match(overview().feeder.problem, /error \(502\)/)
+    server.down = 0
+    app.feed.pullFeed()
+    assert.equal(overview().feeder.problem, '')
+    assert.equal(rows('visit').length, 1)
+    server.key = 'replaced'
+    app.feed.pullFeed()
+    assert.match(overview().feeder.problem, /did not accept the key/)
+    app.glide.db.answer = null
+    app.feed.pullFeed()
+    assert.match(overview().feeder.problem, /could not be reached/)
+})
+
+test('connecting checks the key first, keeps one record, and is for admins', () => {
+    assert.equal(post('ops/connect', { ...KEY, key: 'wrong' }).status, 400)
+    assert.equal(post('ops/connect', { ...KEY, url: 'http://feeder.example' }).status, 400)
+    assert.equal(post('ops/connect', { ...KEY, url: 'https://feeder.example/x?y' }).status, 400)
+    assert.equal(connection().api_key, 'encrypted:secret', 'a bad key does not replace a good one')
+    server.key = 'next'
+    assert.equal(post('ops/connect', { ...KEY, key: 'next' }).status, 200)
+    assert.equal(rows('connection').length, 1)
+    assert.doesNotMatch(JSON.stringify(overview()), /next|feeder\.example/)
+    app.glide.db.admin = false
+    assert.equal(post('ops/connect', { ...KEY, key: 'next' }).status, 403)
+})
+
+test('nothing is fetched before the feeder is connected', async () => {
+    app = await loadApp()
+    app.glide.db.answer = () => assert.fail('no request expected')
+    app.feed.pullFeed()
+    assert.equal(overview().feeder.connected, false)
+})
+
+test('a visit the feeder no longer has is marked as gone', () => {
     feed(visit('a'), unknown('b'))
     feed(visit('a'))
     assert.equal(rows('visit')[1].label_state, 'superseded')
@@ -80,34 +160,28 @@ test('an unidentified bird opens one review with the best guess', () => {
     assert.match(rows('review')[0].description, /Purple Finch, at only 41%/)
 })
 
-test('a verdict updates the visit and waits for the bird server to collect it', () => {
+test('a verdict given here stands until the feeder has one from a person', () => {
     feed(unknown('a'))
     const [review] = overview().reviews
     assert.equal(post('ops/review', { sys_id: review.sys_id, species: speciesId('purple_finch') }).status, 200)
     assert.equal(rows('review')[0].state, '3')
     assert.equal(rows('visit')[0].label_state, 'corrected')
-    assert.deepEqual(call(app, 'GET feed/corrections').body, {
-        corrections: [{ visit_id: 'a', species_id: 'purple_finch' }],
-    })
 
-    feed(unknown('a'))
-    assert.equal(rows('visit')[0].label_state, 'corrected', 'a stale feed does not undo it')
+    feed(unknown('a', { clip_count: 3 }))
+    assert.equal(rows('visit')[0].label_state, 'corrected', 'the feed does not undo it')
+    assert.equal(rows('visit')[0].clip_count, '3')
     feed()
     assert.equal(rows('visit')[0].label_state, 'corrected', 'nor does a missing visit')
-
-    post('feed/corrections', { results: [{ visit_id: 'a', ok: true }] })
-    assert.equal(rows('visit')[0].correction_state, 'sent')
-    assert.deepEqual(call(app, 'GET feed/corrections').body.corrections, [])
-    feed(visit('a', { label_state: 'corrected', species: PURPLE, confidence: null }))
-    assert.equal(rows('visit')[0].label_state, 'corrected')
     assert.equal(rows('review').length, 1)
+
+    feed(visit('a', { label_state: 'corrected' }))
+    assert.equal(rows('visit')[0].species, speciesId('house_finch'))
 })
 
-test('"not a bird" goes back too, and survives the visit leaving the feed', () => {
+test('"not a bird" survives the visit staying in or leaving the feed', () => {
     feed(unknown('a'))
     post('ops/review', { sys_id: rows('review')[0].sys_id, not_a_bird: true })
-    assert.deepEqual(call(app, 'GET feed/corrections').body.corrections, [{ visit_id: 'a', not_a_bird: true }])
-    post('feed/corrections', { results: [{ visit_id: 'a', ok: true }] })
+    feed(unknown('a', { clip_count: 2 }))
     feed()
     assert.equal(rows('visit')[0].label_state, 'not_a_bird')
 })
@@ -164,7 +238,7 @@ test('a squirrel that turns out to be a finch is a false alarm', () => {
 })
 
 test('naming a mystery visitor as a squirrel raises the alarm', () => {
-    post('feed/species', { species: [SQUIRREL] })
+    server.species = [SQUIRREL]
     feed(unknown('a'))
     post('ops/review', { sys_id: rows('review')[0].sys_id, species: speciesId('eastern_gray_squirrel') })
     assert.equal(rows('intrusion').length, 1)
@@ -181,18 +255,15 @@ test('squirrels are not counted as birds', () => {
     assert.deepEqual(overview().stats, { visits_today: 2, named_by_ai_today: 1, species_this_week: 1 })
 })
 
-test('a replay reuses a real recording, and its verdict never reaches the bird server', () => {
+test('a replay reuses a real recording', () => {
     feed(unknown('a'), squirrel('s'))
-    post('feed/photo', { visit_id: 'a', clip_id: 'a', image_base64: PHOTO })
     assert.deepEqual(post('ops/replay', { scenario: 'mystery' }).body, { from_recording: true })
     const replay = rows('visit').find((v) => v.origin === 'replay')
     assert.equal(replay.photo, rows('visit')[0].photo)
-    const review = rows('review').find((r) => r.visit === replay.sys_id)
-    post('ops/review', { sys_id: review.sys_id, species: speciesId('purple_finch') })
-    assert.deepEqual(call(app, 'GET feed/corrections').body.corrections, [])
 
     // A new best photo for the original must not break the replay's
-    post('feed/photo', { visit_id: 'a', clip_id: 'a2', image_base64: PHOTO })
+    feed(unknown('a', { photo_clip: 'a2' }), squirrel('s'))
+    assert.notEqual(rows('visit')[0].photo, replay.photo)
     assert.ok(app.glide.db.attachments[replay.photo])
 })
 
@@ -219,10 +290,10 @@ test('samples load once, and clearing them leaves real visits alone', () => {
     assert.equal(rows('intrusion').length, 0)
 })
 
-test('bad requests are refused before anything is saved', () => {
-    assert.equal(post('feed/visits', undefined).status, 400)
-    assert.equal(post('feed/visits', { day: 'today', visits: [] }).status, 400)
-    assert.equal(feed(visit('a'), visit('b', { started_at: 'soon' })).status, 400)
-    assert.equal(feed(visit('a'), visit('b', { label_state: 'vibes' })).status, 400)
+test('a feed that makes no sense saves nothing for that day', () => {
+    feed(visit('a'), visit('b', { started_at: 'soon' }))
+    assert.match(connection().last_error, /b: started_at/)
+    feed(visit('a'), visit('b', { label_state: 'vibes' }))
+    assert.match(connection().last_error, /unexpected label_state/)
     assert.equal(rows('visit').length, 0)
 })

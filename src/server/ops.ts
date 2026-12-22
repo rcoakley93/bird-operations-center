@@ -1,5 +1,6 @@
 import { GlideRecord, gs } from '@servicenow/glide'
 import {
+    CONNECTION,
     INTRUSION,
     REVIEW,
     SPECIES,
@@ -7,6 +8,7 @@ import {
     badRequest,
     bodyOf,
     find,
+    first,
     isTrue,
     respond,
     speciesFor,
@@ -49,6 +51,7 @@ export function getOverview(request: any, response: any) {
         }
 
         return {
+            feeder: feederJson(),
             now: new Date().toISOString(),
             stats: stats(dayStart, species),
             visits,
@@ -59,6 +62,16 @@ export function getOverview(request: any, response: any) {
                 .sort((a, b) => (a.name < b.name ? -1 : 1)),
         }
     })
+}
+
+function feederJson() {
+    const connection = first(CONNECTION)
+    return {
+        connected: !!connection,
+        can_connect: gs.hasRole('admin'),
+        last_checked: connection && toIso(connection.getValue('last_checked')),
+        problem: (connection && connection.getValue('last_error')) || '',
+    }
 }
 
 function param(request: any, name: string): string {
@@ -101,7 +114,6 @@ function visitJson(gr: GlideRecord, species: { [id: string]: any }) {
         sex: gr.getValue('sex') || null,
         origin: gr.getValue('origin'),
         photo: gr.getValue('photo') || null,
-        correction_state: gr.getValue('correction_state'),
     }
 }
 

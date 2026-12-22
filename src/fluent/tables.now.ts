@@ -5,6 +5,7 @@ import {
     DateTimeColumn,
     DecimalColumn,
     IntegerColumn,
+    Password2Column,
     ReferenceColumn,
     StringColumn,
     Table,
@@ -58,7 +59,7 @@ export const x_bird_ops_visit = Table({
                 unknown: 'Needs review',
                 corrected: 'Confirmed by a person',
                 not_a_bird: 'Not a bird',
-                superseded: 'Merged into another visit',
+                superseded: 'No longer at the feeder',
             },
         }),
         first_label_state: StringColumn({ label: 'First identification', maxLength: 20 }),
@@ -69,12 +70,7 @@ export const x_bird_ops_visit = Table({
         photo: StringColumn({ label: 'Photo attachment', maxLength: 32, readOnly: true }),
         photo_clip: StringColumn({ label: 'Photo clip', maxLength: 40, readOnly: true }),
         intrusion: ReferenceColumn({ label: 'Security incident', referenceTable: 'x_bird_ops_intrusion' }),
-        correction_state: ChoiceColumn({
-            label: 'Correction sent to feeder',
-            default: 'none',
-            choices: { none: 'No correction', pending: 'Waiting to send', sent: 'Applied', failed: 'Failed' },
-        }),
-        correction_message: StringColumn({ label: 'Correction result', maxLength: 200 }),
+        reviewed_here: BooleanColumn({ label: 'Reviewed in ServiceNow', default: false, readOnly: true }),
     },
 })
 
@@ -112,5 +108,20 @@ export const x_bird_ops_intrusion = Table({
         breach_count: IntegerColumn({ label: 'Breaches', default: 1 }),
         last_breach_at: DateTimeColumn({ label: 'Last breach' }),
         acknowledged_at: DateTimeColumn({ label: 'Acknowledged' }),
+    },
+})
+
+/** One record: where the bird server is and how to read from it. */
+export const x_bird_ops_connection = Table({
+    accessibleFrom: 'package_private',
+    allowWebServiceAccess: false,
+    name: 'x_bird_ops_connection',
+    label: 'Feeder Connection',
+    schema: {
+        address: StringColumn({ label: 'Address', mandatory: true, maxLength: 255 }),
+        api_key: Password2Column({ label: 'API key', mandatory: true }),
+        version: StringColumn({ label: 'Feed version', maxLength: 40, readOnly: true }),
+        last_checked: DateTimeColumn({ label: 'Last checked', readOnly: true }),
+        last_error: StringColumn({ label: 'Last problem', maxLength: 200, readOnly: true }),
     },
 })

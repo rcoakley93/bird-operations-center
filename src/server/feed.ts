@@ -1,51 +1,149 @@
-import { GlideRecord, GlideSysAttachment } from '@servicenow/glide'
-import { SPECIES, VISIT, badRequest, bodyOf, find, respond, speciesFor, toStored } from './lib'
+import { GlideRecord, GlideSysAttachment, gs } from '@servicenow/glide'
+import { RESTMessageV2 } from '@servicenow/glide/sn_ws'
+import { CONNECTION, VISIT, badRequest, bodyOf, find, first, isTrue, respond, speciesFor, toStored } from './lib'
 
+const FEED = '/api/v1/servicenow'
 const LABEL_STATES = ['ai', 'unknown', 'corrected']
+const PHOTOS_PER_RUN = 25
 
-export function postSpecies(request: any, response: any) {
+/** Saves the bird server's address and key, once they are known to work. */
+export function postConnect(request: any, response: any) {
     respond(response, () => {
-        const list = bodyOf(request).species
-        if (!Array.isArray(list)) throw badRequest('species must be a list')
-        list.forEach(speciesFor)
-        return { received: list.length }
+        if (!gs.hasRole('admin')) throw badRequest('Only an admin can connect the feeder.', 403)
+        const url = String(bodyOf(request).url || '').replace(/\/+$/, '')
+        const key = String(bodyOf(request).key || '')
+        if (!/^https:\/\/[\w.-]+(:\d+)?$/.test(url) || !key) throw badRequest('That is not a feeder key.')
+        readFeed(url, key, '')
+
+        const existing = first(CONNECTION)
+        const gr: any = existing || new GlideRecord(CONNECTION)
+        if (!existing) gr.initialize()
+        gr.setValue('address', url)
+        gr.api_key.setDisplayValue(key)
+        gr.setValue('version', '')
+        gr.setValue('last_error', '')
+        gr.setValue('last_checked', toStored(new Date()))
+        if (existing) gr.update()
+        else gr.insert()
+
+        const saved: any = first(CONNECTION)
+        if (!saved || saved.api_key.getDecryptedValue() !== key) {
+            throw badRequest('ServiceNow could not store the key.', 500)
+        }
+        return { ok: true }
     })
+}
+
+/** Runs every minute: fetches what is new from the bird server. */
+export function pullFeed() {
+    const connection: any = first(CONNECTION)
+    if (!connection) return
+    let problem = ''
+    try {
+        const url = connection.getValue('address')
+        const key = connection.api_key.getDecryptedValue()
+        const feed = readFeed(url, key, connection.getValue('version') || '')
+        if (!feed.unchanged) {
+            feed.species.forEach(speciesFor)
+            feed.days.forEach((d: any) => saveDay(d.day, d.visits))
+            // Until every photo is in, the version stays old so the next run carries on
+            if (fetchPhotos(url, key, feed.days)) connection.setValue('version', feed.version)
+        }
+    } catch (e: any) {
+        problem = String((e && e.message) || e)
+        gs.warn(`Bird feeder: ${problem}`)
+    }
+    connection.setValue('last_checked', toStored(new Date()))
+    connection.setValue('last_error', problem.slice(0, 200))
+    connection.update()
+}
+
+function get(url: string, key: string) {
+    const message = new RESTMessageV2()
+    message.setHttpMethod('GET')
+    message.setEndpoint(url)
+    message.setRequestHeader('Authorization', `Bearer ${key}`)
+    message.setHttpTimeout(20000)
+    return message
+}
+
+function readFeed(url: string, key: string, known: string): any {
+    const message = get(`${url}${FEED}/feed`, key)
+    message.setRequestHeader('Accept', 'application/json')
+    message.setQueryParameter('known', known)
+    const answer = message.execute()
+    const status = Number(answer.getStatusCode())
+    if (status === 401) throw badRequest('The bird server did not accept the key.')
+    if (!status) throw badRequest('The bird server could not be reached.')
+    if (status !== 200) throw badRequest(`The bird server answered with an error (${status}).`)
+    try {
+        return JSON.parse(answer.getBody())
+    } catch (e) {
+        throw badRequest('The bird server sent something that is not a feed.')
+    }
+}
+
+/** Fetches the photos that are missing. Returns whether none are left. */
+function fetchPhotos(url: string, key: string, days: any[]): boolean {
+    let left = PHOTOS_PER_RUN
+    for (const { visits } of days) {
+        for (const v of visits) {
+            const visit = find(VISIT, 'source_id', v.id)
+            if (!visit || visit.getValue('photo_clip') === v.photo_clip) continue
+            if (left-- === 0) return false
+            fetchPhoto(url, key, visit, v.photo_clip)
+        }
+    }
+    return true
+}
+
+function fetchPhoto(url: string, key: string, visit: GlideRecord, clip: string) {
+    const message = get(`${url}${FEED}/photos/${encodeURIComponent(clip)}.jpg`, key)
+    message.saveResponseBodyAsAttachment(VISIT, visit.getUniqueValue(), `${clip}.jpg`)
+    const answer = message.execute()
+    const status = Number(answer.getStatusCode())
+    const saved = answer.getResponseAttachmentSysid()
+    const attachments = new GlideSysAttachment()
+    if (status !== 200 || !saved) {
+        // An error's text is saved as if it were the photo
+        if (saved) attachments.deleteAttachment(saved)
+        // The feeder deletes old clips, so a photo can be gone for good
+        if (status !== 404) throw badRequest(`A photo could not be fetched (${status}).`)
+        visit.setValue('photo_clip', clip)
+        visit.update()
+        return
+    }
+    const old = visit.getValue('photo')
+    visit.setValue('photo', saved)
+    visit.setValue('photo_clip', clip)
+    visit.update()
+    // Replays point at the photo of the visit they copy
+    if (old && !find(VISIT, 'photo', old)) attachments.deleteAttachment(old)
 }
 
 /**
  * One feeder day, complete. The feeder regroups clips into visits as labels are
- * corrected, so a visit sent earlier can stop existing. Sending whole days lets
+ * corrected, so a visit seen earlier can stop existing. Reading whole days lets
  * the ones that are gone be marked as such.
  */
-export function postVisits(request: any, response: any) {
-    respond(response, () => {
-        const { day, visits } = bodyOf(request)
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) throw badRequest('day must be YYYY-MM-DD')
-        if (!Array.isArray(visits)) throw badRequest('visits must be a list')
-        visits.forEach(checkVisit)
-
-        const photosNeeded: string[] = []
-        const ids: { [id: string]: boolean } = {}
-        visits.forEach((v: any) => {
-            ids[v.id] = true
-            const gr = saveVisit(day, v)
-            if (v.photo_clip && gr.getValue('photo_clip') !== v.photo_clip) photosNeeded.push(v.id)
-        })
-
-        const earlier = new GlideRecord(VISIT)
-        earlier.addQuery('origin', 'live')
-        earlier.addQuery('feeder_day', day)
-        earlier.query()
-        while (earlier.next()) {
-            const state = earlier.getValue('label_state')
-            const waiting = earlier.getValue('correction_state') === 'pending'
-            if (ids[earlier.getValue('source_id')] || waiting) continue
-            if (state === 'superseded' || state === 'not_a_bird') continue
-            earlier.setValue('label_state', 'superseded')
-            earlier.update()
-        }
-        return { received: visits.length, photos_needed: photosNeeded }
+function saveDay(day: string, visits: any[]) {
+    visits.forEach(checkVisit)
+    const ids: { [id: string]: boolean } = {}
+    visits.forEach((v: any) => {
+        ids[v.id] = true
+        saveVisit(day, v)
     })
+
+    const earlier = new GlideRecord(VISIT)
+    earlier.addQuery('origin', 'live')
+    earlier.addQuery('feeder_day', day)
+    earlier.query()
+    while (earlier.next()) {
+        if (ids[earlier.getValue('source_id')] || isTrue(earlier.getValue('reviewed_here'))) continue
+        if (earlier.getValue('label_state') === 'superseded') continue
+        earlier.setValue('label_state', 'superseded')
+        earlier.update()
+    }
 }
 
 function checkVisit(v: any) {
@@ -54,7 +152,7 @@ function checkVisit(v: any) {
     if (LABEL_STATES.indexOf(v.label_state) < 0) throw badRequest(`${v.id}: unexpected label_state`)
 }
 
-function saveVisit(day: string, v: any): GlideRecord {
+function saveVisit(day: string, v: any) {
     let gr = find(VISIT, 'source_id', v.id)
     const isNew = !gr
     if (!gr) {
@@ -68,7 +166,6 @@ function saveVisit(day: string, v: any): GlideRecord {
     gr.setValue('feeder_day', day)
     if (isNew) gr.insert()
     else gr.update()
-    return gr
 }
 
 /** Also used for replays and samples, so they take the same path as the real thing. */
@@ -76,8 +173,8 @@ export function fillVisit(gr: GlideRecord, v: any) {
     gr.setValue('started_at', toStored(new Date(v.started_at)))
     gr.setValue('duration_s', String(Math.round(v.duration_s || 0)))
     gr.setValue('clip_count', String(v.clip_count || 1))
-    // A correction made here wins until the bird server has it.
-    if (gr.getValue('correction_state') === 'pending') return
+    // A review decided here stands, unless the label is later fixed by hand at the feeder.
+    if (isTrue(gr.getValue('reviewed_here')) && v.label_state !== 'corrected') return
     const guess = (v.alternatives || [])[0]
     gr.setValue('label_state', v.label_state)
     gr.setValue('species', speciesFor(v.species))
@@ -85,59 +182,4 @@ export function fillVisit(gr: GlideRecord, v: any) {
     gr.setValue('best_guess', guess ? speciesFor(guess.species) : '')
     gr.setValue('best_guess_confidence', guess ? String(guess.confidence) : '')
     gr.setValue('sex', v.sex || '')
-}
-
-export function postPhoto(request: any, response: any) {
-    respond(response, () => {
-        const { visit_id, clip_id, image_base64 } = bodyOf(request)
-        if (!clip_id || !image_base64) throw badRequest('clip_id and image_base64 are required')
-        const visit = find(VISIT, 'source_id', visit_id)
-        if (!visit) throw badRequest('no such visit', 404)
-
-        const attachments = new GlideSysAttachment()
-        const photo = attachments.writeBase64(visit, `${clip_id}.jpg`, 'image/jpeg', image_base64)
-        if (!photo) throw badRequest('the photo could not be saved', 500)
-        const old = visit.getValue('photo')
-        visit.setValue('photo', photo)
-        visit.setValue('photo_clip', clip_id)
-        visit.update()
-        // Replays point at the photo of the visit they copy
-        if (old && !find(VISIT, 'photo', old)) attachments.deleteAttachment(old)
-        return { photo }
-    })
-}
-
-export function listCorrections(request: any, response: any) {
-    respond(response, () => {
-        const corrections: any[] = []
-        const gr = new GlideRecord(VISIT)
-        gr.addQuery('origin', 'live')
-        gr.addQuery('correction_state', 'pending')
-        gr.query()
-        while (gr.next()) {
-            const visit_id = gr.getValue('source_id')
-            if (gr.getValue('label_state') === 'not_a_bird') {
-                corrections.push({ visit_id, not_a_bird: true })
-                continue
-            }
-            const species = find(SPECIES, 'sys_id', gr.getValue('species'))
-            if (species) corrections.push({ visit_id, species_id: species.getValue('slug') })
-        }
-        return { corrections }
-    })
-}
-
-export function ackCorrections(request: any, response: any) {
-    respond(response, () => {
-        const results = bodyOf(request).results
-        if (!Array.isArray(results)) throw badRequest('results must be a list')
-        results.forEach((r: any) => {
-            const visit = find(VISIT, 'source_id', r.visit_id)
-            if (!visit || visit.getValue('correction_state') !== 'pending') return
-            visit.setValue('correction_state', r.ok ? 'sent' : 'failed')
-            visit.setValue('correction_message', String(r.message || '').slice(0, 200))
-            visit.update()
-        })
-        return { received: results.length }
-    })
 }

@@ -2,8 +2,7 @@ import '@servicenow/sdk/global'
 import { Acl } from '@servicenow/sdk/core'
 import { operatorRole } from './security.now'
 
-// Table access. The feed role is absent on purpose: the bird server only goes
-// through the REST endpoints.
+// Table access. The feeder connection holds a key, so it is for admins only.
 
 Acl({
     $id: Now.ID['acl-species-read'],
@@ -144,6 +143,42 @@ Acl({
     $id: Now.ID['acl-intrusion-delete'],
     type: 'record',
     table: 'x_bird_ops_intrusion',
+    operation: 'delete',
+    roles: ['admin'],
+    adminOverrides: true,
+})
+
+Acl({
+    $id: Now.ID['acl-connection-read'],
+    type: 'record',
+    table: 'x_bird_ops_connection',
+    operation: 'read',
+    roles: ['admin'],
+    adminOverrides: true,
+})
+
+Acl({
+    $id: Now.ID['acl-connection-create'],
+    type: 'record',
+    table: 'x_bird_ops_connection',
+    operation: 'create',
+    roles: ['admin'],
+    adminOverrides: true,
+})
+
+Acl({
+    $id: Now.ID['acl-connection-write'],
+    type: 'record',
+    table: 'x_bird_ops_connection',
+    operation: 'write',
+    roles: ['admin'],
+    adminOverrides: true,
+})
+
+Acl({
+    $id: Now.ID['acl-connection-delete'],
+    type: 'record',
+    table: 'x_bird_ops_connection',
     operation: 'delete',
     roles: ['admin'],
     adminOverrides: true,

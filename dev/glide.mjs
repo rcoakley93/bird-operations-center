@@ -12,7 +12,8 @@ const stamp = () => new Date().toISOString().slice(0, 19).replace('T', ' ')
 const TASK = { active: '1', state: '1', priority: '4' }
 const DEFAULTS = {
     x_bird_ops_species: { is_intruder: '0' },
-    x_bird_ops_visit: { origin: 'live', correction_state: 'none' },
+    x_bird_ops_visit: { origin: 'live', reviewed_here: '0' },
+    x_bird_ops_connection: {},
     x_bird_ops_review: TASK,
     x_bird_ops_intrusion: { ...TASK, breach_count: '1' },
 }
@@ -23,7 +24,7 @@ const REFERENCES = {
     visit: 'x_bird_ops_visit',
 }
 
-export const db = { tables: {}, attachments: {}, counters: {}, rules: [], messages: [], properties: {} }
+export const db = { tables: {}, attachments: {}, counters: {}, rules: [], messages: [], properties: {}, admin: true, answer: null }
 
 export function reset() {
     db.tables = {}
@@ -31,6 +32,8 @@ export function reset() {
     db.counters = {}
     db.messages = []
     db.properties = {}
+    db.admin = true
+    db.answer = null
 }
 
 const rowsOf = (table) => {
@@ -144,6 +147,14 @@ export const GlideRecord = new Proxy(Glide, {
         const state = gr._
         const proxy = new Proxy(gr, {
             set: (t, key, value) => (t.setValue(key, value), true),
+            // Encrypted fields are read and written through their element
+            get: (t, key) =>
+                key !== 'api_key'
+                    ? t[key]
+                    : {
+                          setDisplayValue: (v) => t.setValue(key, `encrypted:${v}`),
+                          getDecryptedValue: () => String(t.getValue(key) || '').replace('encrypted:', ''),
+                      },
         })
         state.load = (row) => {
             state.row = { ...row }
@@ -187,11 +198,6 @@ export const GlideRecord = new Proxy(Glide, {
 })
 
 export class GlideSysAttachment {
-    writeBase64(gr, name, type, content) {
-        const id = guid()
-        db.attachments[id] = { type, content: Buffer.from(content, 'base64'), on: gr.getUniqueValue() }
-        return id
-    }
     deleteAttachment(id) {
         delete db.attachments[id]
     }
@@ -201,5 +207,41 @@ export const gs = {
     getProperty: (name, fallback) => db.properties[name] ?? fallback,
     getUserID: () => 'simulated-user',
     generateGUID: guid,
+    hasRole: () => db.admin,
+    warn: (m) => db.messages.push(m),
     addErrorMessage: (m) => db.messages.push(m),
+}
+
+/** Outgoing requests go to db.answer({ url, headers }), which returns { status, body }. */
+export class RESTMessageV2 {
+    headers = {}
+    query = new URLSearchParams()
+    setHttpMethod() {}
+    setHttpTimeout() {}
+    setEndpoint(url) {
+        this.url = url
+    }
+    setRequestHeader(name, value) {
+        this.headers[name] = value
+    }
+    setQueryParameter(name, value) {
+        this.query.set(name, value)
+    }
+    saveResponseBodyAsAttachment(table, on, name) {
+        this.saveOn = on
+    }
+    execute() {
+        const url = this.query.size ? `${this.url}?${this.query}` : this.url
+        const { status, body } = db.answer ? db.answer({ url, headers: this.headers }) : { status: 0, body: '' }
+        let id = ''
+        if (this.saveOn && status) {
+            id = guid()
+            db.attachments[id] = { type: 'image/jpeg', content: Buffer.from(body), on: this.saveOn }
+        }
+        return {
+            getStatusCode: () => status,
+            getBody: () => (this.saveOn ? '' : String(body)),
+            getResponseAttachmentSysid: () => id,
+        }
+    }
 }

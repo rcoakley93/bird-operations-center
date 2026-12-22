@@ -17,7 +17,7 @@ export function checkVerdict(current: any, previous: any) {
     current.setValue('closed_by', gs.getUserID())
 }
 
-/** After update: put the verdict on the visit. Real feeder visits also queue it for the bird server. */
+/** After update: put the verdict on the visit. It stays in ServiceNow; the bird server is only read from. */
 export function applyVerdict(current: any, previous: any) {
     const verdict = current.getValue('verdict')
     const visit = verdict && find(VISIT, 'sys_id', current.getValue('visit'))
@@ -25,9 +25,6 @@ export function applyVerdict(current: any, previous: any) {
     visit.setValue('label_state', verdict === 'not_a_bird' ? 'not_a_bird' : 'corrected')
     visit.setValue('species', verdict === 'not_a_bird' ? '' : current.getValue('confirmed_species'))
     visit.setValue('confidence', '')
-    if (visit.getValue('origin') === 'live') {
-        visit.setValue('correction_state', 'pending')
-        visit.setValue('correction_message', '')
-    }
+    visit.setValue('reviewed_here', '1')
     visit.update()
 }

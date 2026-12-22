@@ -74,7 +74,7 @@ Record({
 List({
     table: 'x_bird_ops_visit',
     view: default_view,
-    columns: ['number', 'started_at', 'species', 'label_state', 'confidence', 'clip_count', 'origin', 'correction_state'],
+    columns: ['number', 'started_at', 'species', 'label_state', 'confidence', 'clip_count', 'origin', 'reviewed_here'],
 })
 List({ table: 'x_bird_ops_species', view: default_view, columns: ['name', 'scientific_name', 'is_intruder'] })
 List({
@@ -113,8 +113,7 @@ Form({
                         { type: 'table_field', field: 'clip_count' },
                         { type: 'table_field', field: 'origin' },
                         { type: 'table_field', field: 'intrusion' },
-                        { type: 'table_field', field: 'correction_state' },
-                        { type: 'table_field', field: 'correction_message' },
+                        { type: 'table_field', field: 'reviewed_here' },
                     ],
                 },
             ],

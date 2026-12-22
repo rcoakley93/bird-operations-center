@@ -5,6 +5,22 @@ declare global {
         namespace Internal {
             interface Keys extends KeysRegistry {
                 explicit: {
+                    'acl-connection-create': {
+                        table: 'sys_security_acl'
+                        id: 'bd1534ec5b844a7ba7194a9f7d833853'
+                    }
+                    'acl-connection-delete': {
+                        table: 'sys_security_acl'
+                        id: 'f6bce1264814444094dcb1d80dd025de'
+                    }
+                    'acl-connection-read': {
+                        table: 'sys_security_acl'
+                        id: 'a81baa07116040408b074045185b89fe'
+                    }
+                    'acl-connection-write': {
+                        table: 'sys_security_acl'
+                        id: '89309db950ca44b6b96ff4a338303378'
+                    }
                     'acl-intrusion-create': {
                         table: 'sys_security_acl'
                         id: 'fc6839da55294c78bec1151963d736d5'
@@ -24,6 +40,7 @@ declare global {
                     'acl-rest-feed': {
                         table: 'sys_security_acl'
                         id: '9aabaef9b6884733950ab51bdb29e67e'
+                        deleted: true
                     }
                     'acl-rest-ops': {
                         table: 'sys_security_acl'
@@ -80,6 +97,7 @@ declare global {
                     'api-feed': {
                         table: 'sys_ws_definition'
                         id: '75072b26aa8747cc933ae096d99fd1bb'
+                        deleted: true
                     }
                     'api-ops': {
                         table: 'sys_ws_definition'
@@ -104,22 +122,27 @@ declare global {
                     'feed-ack': {
                         table: 'sys_ws_operation'
                         id: 'ef41afaf9651446a9b801cc25ec740b3'
+                        deleted: true
                     }
                     'feed-corrections': {
                         table: 'sys_ws_operation'
                         id: 'a6c57475a6d64e9781cf0d9a492f672d'
+                        deleted: true
                     }
                     'feed-photo': {
                         table: 'sys_ws_operation'
                         id: 'b690ed24e9de4034bf3fe309ffcef4cb'
+                        deleted: true
                     }
                     'feed-species': {
                         table: 'sys_ws_operation'
                         id: 'b8141dbfccc840679626a666d2f5c50b'
+                        deleted: true
                     }
                     'feed-visits': {
                         table: 'sys_ws_operation'
                         id: '35475ae63d5546fba692cf869bdfe23d'
+                        deleted: true
                     }
                     'formatter-photo-intrusion': {
                         table: 'sys_ui_formatter'
@@ -132,6 +155,10 @@ declare global {
                     'formatter-photo-visit': {
                         table: 'sys_ui_formatter'
                         id: '3f8515d32de145cc80f82b7b7086184e'
+                    }
+                    'job-pull': {
+                        table: 'sysauto_script'
+                        id: '45777163a07d4c5dbb5e6c489b67cea4'
                     }
                     'macro-photo': {
                         table: 'sys_ui_macro'
@@ -164,6 +191,10 @@ declare global {
                     'ops-clear': {
                         table: 'sys_ws_operation'
                         id: 'df0e1950f853485bab289ed9edc56165'
+                    }
+                    'ops-connect': {
+                        table: 'sys_ws_operation'
+                        id: '87fc2243261a45ba841a8aae4e674bc5'
                     }
                     'ops-intrusion': {
                         table: 'sys_ws_operation'
@@ -446,6 +477,7 @@ declare global {
                     {
                         table: 'sys_ui_element'
                         id: '087c8a01bf9a4460b886ba3f78b8cbc2'
+                        deleted: true
                         key: {
                             sys_ui_section: {
                                 id: 'e3fe1f4608674510a5c794c4c3afcf6c'
@@ -508,6 +540,42 @@ declare global {
                         }
                     },
                     {
+                        table: 'sys_ui_list_element'
+                        id: '0e39bd1d79dc49e18985a4ec61598f08'
+                        key: {
+                            list_id: {
+                                id: '00c428a04d92457b873e81089ed86eb9'
+                                key: {
+                                    name: 'x_bird_ops_visit'
+                                    view: {
+                                        id: 'Default view'
+                                        key: {
+                                            name: 'NULL'
+                                        }
+                                    }
+                                    sys_domain: 'global'
+                                    element: 'NULL'
+                                    relationship: 'NULL'
+                                    parent: 'NULL'
+                                }
+                            }
+                            element: 'reviewed_here'
+                        }
+                    },
+                    {
+                        table: 'sys_security_acl_role'
+                        id: '0f39144581ff4bc2b659c0e66c5e4b8d'
+                        key: {
+                            sys_security_acl: '89309db950ca44b6b96ff4a338303378'
+                            sys_user_role: {
+                                id: '56330914db30489d81a5a2f9c537bd7f'
+                                key: {
+                                    name: 'admin'
+                                }
+                            }
+                        }
+                    },
+                    {
                         table: 'sys_security_acl_role'
                         id: '0f76e2c669334d8ea8b0cfd6b11605cb'
                         key: {
@@ -562,6 +630,14 @@ declare global {
                         key: {
                             name: 'x_bird_ops_visit'
                             element: 'origin'
+                        }
+                    },
+                    {
+                        table: 'sys_dictionary'
+                        id: '141f4d84e87d4518a16108545458c6e0'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'version'
                         }
                     },
                     {
@@ -697,6 +773,28 @@ declare global {
                         }
                     },
                     {
+                        table: 'sys_ui_element'
+                        id: '1a52d00997bd4d46a8602a5f7bd25882'
+                        key: {
+                            sys_ui_section: {
+                                id: 'e3fe1f4608674510a5c794c4c3afcf6c'
+                                key: {
+                                    name: 'x_bird_ops_visit'
+                                    caption: 'Visit'
+                                    view: {
+                                        id: 'Default view'
+                                        key: {
+                                            name: 'NULL'
+                                        }
+                                    }
+                                    sys_domain: 'global'
+                                }
+                            }
+                            element: 'reviewed_here'
+                            position: '15'
+                        }
+                    },
+                    {
                         table: 'sys_documentation'
                         id: '1abaab9a81a34e98aeea3936609d53d9'
                         key: {
@@ -725,6 +823,14 @@ declare global {
                             }
                             element: 'confirmed_species'
                             position: '10'
+                        }
+                    },
+                    {
+                        table: 'sys_dictionary'
+                        id: '1edae15bad1b4108a912695e72d93ec6'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'api_key'
                         }
                     },
                     {
@@ -1180,6 +1286,15 @@ declare global {
                         }
                     },
                     {
+                        table: 'sys_documentation'
+                        id: '394ed336c40b40538b0a9f25ec722ec4'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'last_checked'
+                            language: 'en'
+                        }
+                    },
+                    {
                         table: 'sys_number'
                         id: '39f67646f5c748e78bfca031e8814d64'
                         key: {
@@ -1255,6 +1370,7 @@ declare global {
                     {
                         table: 'sys_choice'
                         id: '3e9b4bd5c3754428b8ae11704cf0be9f'
+                        deleted: true
                         key: {
                             name: 'x_bird_ops_visit'
                             element: 'correction_state'
@@ -1383,6 +1499,7 @@ declare global {
                     {
                         table: 'sys_dictionary'
                         id: '46700b87048746669be4b4aa0c6a51f9'
+                        deleted: true
                         key: {
                             name: 'x_bird_ops_visit'
                             element: 'correction_message'
@@ -1448,6 +1565,14 @@ declare global {
                                 }
                             }
                             element: 'best_guess'
+                        }
+                    },
+                    {
+                        table: 'sys_dictionary'
+                        id: '491659a06d964e87bc0e0dd2d72f9c35'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'last_checked'
                         }
                     },
                     {
@@ -1714,11 +1839,28 @@ declare global {
                         }
                     },
                     {
+                        table: 'sys_documentation'
+                        id: '5594fd5111504ece8ba4330c8426f247'
+                        key: {
+                            name: 'x_bird_ops_visit'
+                            element: 'reviewed_here'
+                            language: 'en'
+                        }
+                    },
+                    {
                         table: 'sys_dictionary'
                         id: '563fd474179041f7b3792f6fd0c025be'
                         key: {
                             name: 'x_bird_ops_species'
                             element: 'name'
+                        }
+                    },
+                    {
+                        table: 'sys_dictionary'
+                        id: '56c4bffe442240fc869eaf83e5e6f38c'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'address'
                         }
                     },
                     {
@@ -1859,7 +2001,7 @@ declare global {
                     {
                         table: 'sys_ui_element'
                         id: '601ba42a4ceb4b9e8fdc556cc06d4d72'
-                        deleted: true
+                        deleted: false
                         key: {
                             sys_ui_section: {
                                 id: 'e3fe1f4608674510a5c794c4c3afcf6c'
@@ -1943,6 +2085,7 @@ declare global {
                     {
                         table: 'sys_dictionary'
                         id: '666c2104742a448aa7f8b0e65970b13f'
+                        deleted: true
                         key: {
                             name: 'x_bird_ops_visit'
                             element: 'correction_state'
@@ -1954,6 +2097,14 @@ declare global {
                         key: {
                             name: 'x_bird_ops_visit'
                             element: 'sex'
+                        }
+                    },
+                    {
+                        table: 'sys_dictionary'
+                        id: '676ab3299e6d44c5aa593e62fc0f7995'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'last_error'
                         }
                     },
                     {
@@ -1977,6 +2128,14 @@ declare global {
                             }
                             element: 'suspect'
                             position: '2'
+                        }
+                    },
+                    {
+                        table: 'sys_dictionary'
+                        id: '683b54fef08d4c57a68a928cd7ac011f'
+                        key: {
+                            name: 'x_bird_ops_visit'
+                            element: 'reviewed_here'
                         }
                     },
                     {
@@ -2063,6 +2222,15 @@ declare global {
                         }
                     },
                     {
+                        table: 'sys_documentation'
+                        id: '6d4b9d84f3e345379b3dcc0b252a1bb0'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'NULL'
+                            language: 'en'
+                        }
+                    },
+                    {
                         table: 'sys_ui_element'
                         id: '6dd01c3eebd748b1962dc7950ff255ba'
                         key: {
@@ -2082,6 +2250,13 @@ declare global {
                             }
                             element: 'best_guess_confidence'
                             position: '5'
+                        }
+                    },
+                    {
+                        table: 'ua_table_licensing_config'
+                        id: '6e3e45edc87c4b9a8f776d18ff0d0572'
+                        key: {
+                            name: 'x_bird_ops_connection'
                         }
                     },
                     {
@@ -2276,6 +2451,7 @@ declare global {
                     {
                         table: 'sys_user_role'
                         id: '81eb2607b72d4e5181a2c69194ea73cb'
+                        deleted: true
                         key: {
                             name: 'x_bird_ops.feed'
                         }
@@ -2519,10 +2695,24 @@ declare global {
                     {
                         table: 'sys_documentation'
                         id: '8eaedbf870144300b31b369647a152ba'
+                        deleted: true
                         key: {
                             name: 'x_bird_ops_visit'
                             element: 'correction_message'
                             language: 'en'
+                        }
+                    },
+                    {
+                        table: 'sys_security_acl_role'
+                        id: '8f81cee3326241b6889b89dea3b4e218'
+                        key: {
+                            sys_security_acl: 'a81baa07116040408b074045185b89fe'
+                            sys_user_role: {
+                                id: '56330914db30489d81a5a2f9c537bd7f'
+                                key: {
+                                    name: 'admin'
+                                }
+                            }
                         }
                     },
                     {
@@ -2545,6 +2735,19 @@ declare global {
                             }
                             element: 'started_at'
                             position: '10'
+                        }
+                    },
+                    {
+                        table: 'sys_security_acl_role'
+                        id: '9038697ce7dc4de4aaa999e372c505e7'
+                        key: {
+                            sys_security_acl: 'bd1534ec5b844a7ba7194a9f7d833853'
+                            sys_user_role: {
+                                id: '56330914db30489d81a5a2f9c537bd7f'
+                                key: {
+                                    name: 'admin'
+                                }
+                            }
                         }
                     },
                     {
@@ -2782,6 +2985,7 @@ declare global {
                     {
                         table: 'sys_choice'
                         id: '9834057ecfef466fb7e34acc5d955224'
+                        deleted: true
                         key: {
                             name: 'x_bird_ops_visit'
                             element: 'correction_state'
@@ -2907,6 +3111,15 @@ declare global {
                         key: {
                             name: 'x_bird_ops_review'
                             element: 'confirmed_species'
+                        }
+                    },
+                    {
+                        table: 'sys_documentation'
+                        id: '9fa8ef9991cf4aa08e73bc796a4b6cd8'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'api_key'
+                            language: 'en'
                         }
                     },
                     {
@@ -3056,6 +3269,7 @@ declare global {
                     {
                         table: 'sys_ui_list_element'
                         id: 'a8efcd783ec44e4993a1013400ab831e'
+                        deleted: true
                         key: {
                             list_id: {
                                 id: '00c428a04d92457b873e81089ed86eb9'
@@ -3112,8 +3326,18 @@ declare global {
                         }
                     },
                     {
+                        table: 'sys_documentation'
+                        id: 'ac840055e6e6444f9aafc2439aab47aa'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'last_error'
+                            language: 'en'
+                        }
+                    },
+                    {
                         table: 'sys_choice'
                         id: 'aca2be472f804a049c39a19bbbd89336'
+                        deleted: true
                         key: {
                             name: 'x_bird_ops_visit'
                             element: 'correction_state'
@@ -3142,6 +3366,14 @@ declare global {
                                     name: 'admin'
                                 }
                             }
+                        }
+                    },
+                    {
+                        table: 'sys_dictionary'
+                        id: 'af5cbab06392419795a412e864546f05'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'NULL'
                         }
                     },
                     {
@@ -3405,6 +3637,19 @@ declare global {
                                 }
                             }
                             element: 'number'
+                        }
+                    },
+                    {
+                        table: 'sys_security_acl_role'
+                        id: 'bfce679bf3bc4a8c94404269d826e00e'
+                        key: {
+                            sys_security_acl: 'f6bce1264814444094dcb1d80dd025de'
+                            sys_user_role: {
+                                id: '56330914db30489d81a5a2f9c537bd7f'
+                                key: {
+                                    name: 'admin'
+                                }
+                            }
                         }
                     },
                     {
@@ -3736,6 +3981,7 @@ declare global {
                     {
                         table: 'sys_ui_element'
                         id: 'd0b4874cf9e74dc0b0b16af56fe9b6b8'
+                        deleted: true
                         key: {
                             sys_ui_section: {
                                 id: 'e3fe1f4608674510a5c794c4c3afcf6c'
@@ -3880,9 +4126,19 @@ declare global {
                     {
                         table: 'sys_choice_set'
                         id: 'd55031876c8540c3acc1f4776ed59cd6'
+                        deleted: true
                         key: {
                             name: 'x_bird_ops_visit'
                             element: 'correction_state'
+                        }
+                    },
+                    {
+                        table: 'sys_documentation'
+                        id: 'd671c7f20ee546ccaf3f99d8ca94d033'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'address'
+                            language: 'en'
                         }
                     },
                     {
@@ -4233,6 +4489,7 @@ declare global {
                     {
                         table: 'sys_choice'
                         id: 'e81baa1e7a994094b4d7a78daade18d9'
+                        deleted: true
                         key: {
                             name: 'x_bird_ops_visit'
                             element: 'correction_state'
@@ -4285,6 +4542,15 @@ declare global {
                             }
                             element: 'label_state'
                             position: '3'
+                        }
+                    },
+                    {
+                        table: 'sys_documentation'
+                        id: 'e96b2e67f9604b59962f0a0a5f0fabf6'
+                        key: {
+                            name: 'x_bird_ops_connection'
+                            element: 'version'
+                            language: 'en'
                         }
                     },
                     {
@@ -4366,6 +4632,13 @@ declare global {
                         id: 'eea782383c7941f3bb76d2586d60ad19'
                         key: {
                             name: 'x_bird_ops/vendor-react-dom--7ff6a980'
+                        }
+                    },
+                    {
+                        table: 'sys_db_object'
+                        id: 'eea850d6d0b549569e21b919d9655864'
+                        key: {
+                            name: 'x_bird_ops_connection'
                         }
                     },
                     {
@@ -4577,6 +4850,7 @@ declare global {
                     {
                         table: 'sys_ui_element'
                         id: 'f5d7d6a2fe4844d0bb2c9cfa8ea56212'
+                        deleted: true
                         key: {
                             sys_ui_section: {
                                 id: 'e3fe1f4608674510a5c794c4c3afcf6c'
@@ -4607,6 +4881,7 @@ declare global {
                     {
                         table: 'sys_security_acl_role'
                         id: 'f8314e26627a4dc99015d3a36bdfed73'
+                        deleted: true
                         key: {
                             sys_security_acl: '9aabaef9b6884733950ab51bdb29e67e'
                             sys_user_role: {
@@ -4712,6 +4987,7 @@ declare global {
                     {
                         table: 'sys_documentation'
                         id: 'ff91a359974e4bb1ad07424753da5d13'
+                        deleted: true
                         key: {
                             name: 'x_bird_ops_visit'
                             element: 'correction_state'

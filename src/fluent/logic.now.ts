@@ -1,5 +1,6 @@
 import '@servicenow/sdk/global'
-import { BusinessRule, Property, Sla, UiAction } from '@servicenow/sdk/core'
+import { BusinessRule, Property, ScheduledScript, Sla, UiAction } from '@servicenow/sdk/core'
+import { pullFeed } from '../server/feed'
 import { triageVisit } from '../server/triage'
 import { applyVerdict, checkVerdict } from '../server/reviews'
 import { acknowledge, confirmBestGuess, markNotABird, resolve } from '../server/actions'
@@ -12,6 +13,14 @@ Property({
     value: 24,
     description:
         'Only visits newer than this open reviews and security incidents, so loading old visits does not flood the queues.',
+})
+
+ScheduledScript({
+    $id: Now.ID['job-pull'],
+    name: 'Fetch visits from the bird feeder',
+    frequency: 'periodically',
+    executionInterval: Duration({ minutes: 1 }),
+    script: pullFeed,
 })
 
 BusinessRule({

@@ -69,7 +69,7 @@ function cancelReview(visit: any, state: string) {
         review.setValue('active', '0')
         review.setValue(
             'close_notes',
-            state === 'superseded' ? 'The feeder merged this visit into another one.' : 'Identified at the feeder.'
+            state === 'superseded' ? 'The feeder no longer lists this visit.' : 'Identified at the feeder.'
         )
         review.update()
     }

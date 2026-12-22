@@ -1,6 +1,7 @@
 import { GlideRecord } from '@servicenow/glide'
 
 export const SPECIES = 'x_bird_ops_species'
+export const CONNECTION = 'x_bird_ops_connection'
 export const VISIT = 'x_bird_ops_visit'
 export const REVIEW = 'x_bird_ops_review'
 export const INTRUSION = 'x_bird_ops_intrusion'
@@ -32,6 +33,14 @@ export function find(table: string, field: string, value: string): GlideRecord |
     if (!value) return null
     const gr = new GlideRecord(table)
     gr.addQuery(field, value)
+    gr.setLimit(1)
+    gr.query()
+    return gr.next() ? gr : null
+}
+
+/** For a table that holds a single record. */
+export function first(table: string): GlideRecord | null {
+    const gr = new GlideRecord(table)
     gr.setLimit(1)
     gr.query()
     return gr.next() ? gr : null

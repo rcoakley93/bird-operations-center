@@ -13,7 +13,7 @@ export async function loadApp() {
                 .join('\n'),
             resolveDir: at('..'),
         },
-        alias: { '@servicenow/glide': at('./glide.mjs') },
+        alias: { '@servicenow/glide/sn_ws': at('./glide.mjs'), '@servicenow/glide': at('./glide.mjs') },
         bundle: true,
         format: 'esm',
         platform: 'node',
@@ -36,11 +36,7 @@ export async function loadApp() {
 export function routes(app) {
     const { feed, ops } = app
     return {
-        'POST feed/species': feed.postSpecies,
-        'POST feed/visits': feed.postVisits,
-        'POST feed/photo': feed.postPhoto,
-        'GET feed/corrections': feed.listCorrections,
-        'POST feed/corrections': feed.ackCorrections,
+        'POST ops/connect': feed.postConnect,
         'GET ops/overview': ops.getOverview,
         'POST ops/replay': ops.postReplay,
         'POST ops/samples': ops.postSamples,

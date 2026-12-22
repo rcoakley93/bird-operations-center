@@ -1,6 +1,6 @@
 import React from 'react'
 import { Overview, act as post, loadOverview } from './api'
-import { Breach, LatestArrival, Log, ReviewQueue } from './panels'
+import { Breach, Connect, LatestArrival, Log, ReviewQueue, ago } from './panels'
 
 const REFRESH_MS = 5000
 
@@ -70,6 +70,7 @@ export default function App() {
             </header>
 
             {error && <p className="problem">{error}</p>}
+            <Connect feeder={data.feeder} busy={busy} act={act} />
             {data.intrusion && <Breach incident={data.intrusion} now={now} busy={busy} act={act} />}
 
             {latest ? (
@@ -83,7 +84,7 @@ export default function App() {
             ) : (
                 <div className="empty">
                     <h2>No birds yet</h2>
-                    <p>Connect the feeder, or load sample visits to look around.</p>
+                    <p>{data.feeder.connected ? 'The feeder is connected. Its visits will show up here.' : 'Load sample visits to look around.'}</p>
                     <button className="primary" disabled={busy} onClick={() => act('/samples', { load: true })}>
                         Load sample visits
                     </button>
@@ -91,6 +92,9 @@ export default function App() {
             )}
 
             <footer>
+                {data.feeder.last_checked && !data.feeder.problem && (
+                    <span>Feeder checked {ago(data.feeder.last_checked, now)}.</span>
+                )}
                 <span>Quiet feeder? Send in</span>
                 <button disabled={busy} onClick={() => act('/replay', { scenario: 'songbird' })}>
                     a songbird

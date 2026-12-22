@@ -1,5 +1,5 @@
 import React from 'react'
-import type { Intrusion, Review, Species, Visit } from './api'
+import type { Feeder, Intrusion, Review, Species, Visit } from './api'
 import { Portrait } from './portrait'
 
 type Act = (path: string, body: unknown) => void
@@ -31,12 +31,6 @@ function detail(v: Visit): string {
 }
 
 const ORIGIN = { live: '', replay: 'Replay', sample: 'Sample' }
-const CORRECTION = {
-    none: '',
-    pending: 'Correction on its way to the feeder',
-    sent: 'Feeder corrected',
-    failed: 'Feeder rejected the correction',
-}
 
 export function LatestArrival({ visit, now }: { visit: Visit; now: number }) {
     return (
@@ -67,7 +61,7 @@ export function Log({ visits, now }: { visits: Visit[]; now: number }) {
                             <Portrait visit={v} />
                             <span className="log-name">
                                 <strong>{nameOf(v)}</strong>
-                                <span>{CORRECTION[v.correction_state] || detail(v)}</span>
+                                <span>{detail(v)}</span>
                             </span>
                             <span className="log-when">
                                 {ago(v.started_at, now)}
@@ -177,5 +171,57 @@ export function ReviewQueue(props: { reviews: Review[]; species: Species[]; now:
                 {reviews.length > 1 && `. ${reviews.length - 1} more waiting`}
             </p>
         </section>
+    )
+}
+
+/** A feeder key is the bird server's address and API key in one string. */
+function readKey(text: string): { url: string; key: string } | null {
+    try {
+        const { url, key } = JSON.parse(atob(text.trim()))
+        return url && key ? { url, key } : null
+    } catch {
+        return null
+    }
+}
+
+export function Connect({ feeder, busy, act }: { feeder: Feeder; busy: boolean; act: Act }) {
+    const [text, setText] = React.useState('')
+    const found = readKey(text)
+    if (feeder.connected && !feeder.problem) return null
+    return (
+        <form
+            className="connect"
+            onSubmit={(e) => {
+                e.preventDefault()
+                if (found) act('/connect', found)
+                setText('')
+            }}
+        >
+            <div>
+                <h3>{feeder.connected ? 'The feeder is not answering' : 'Connect the feeder'}</h3>
+                <p className="quiet">
+                    {feeder.problem || 'Birds start arriving within a minute.'}
+                    {feeder.connected && ' ServiceNow tries again every minute.'}
+                </p>
+            </div>
+            {feeder.can_connect ? (
+                <div className="buttons">
+                    <input
+                        type="password"
+                        autoComplete="off"
+                        aria-label="Feeder key"
+                        placeholder="Paste the feeder key"
+                        value={text}
+                        onChange={(e) => setText(e.target.value)}
+                    />
+                    <button className="primary" disabled={busy || !found}>
+                        {feeder.connected ? 'Use this key' : 'Connect'}
+                    </button>
+                    {text && !found && <p className="problem">That is not a feeder key.</p>}
+                </div>
+            ) : (
+                <p>An admin can connect it here.</p>
+            )}
+        </form>
     )
 }
